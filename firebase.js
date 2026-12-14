@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -10,7 +10,8 @@ const firebaseConfig = {
   messagingSenderId: "265324739353",
   appId: "1:265324739353:web:a65a402c2ecb2d1684e388"
 };
-const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), googleProvider=new GoogleAuthProvider();
+googleProvider.setCustomParameters({prompt:"select_account"});
 const $=id=>document.getElementById(id);
 let user=null, groupId=null, groupOwnerId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
@@ -147,6 +148,20 @@ async function joinFromInvite(token){
  watchPendingRequest(inv.data().groupId);
  message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
 }
+$("cloud-google").onclick=async()=>{
+ try{
+   $("cloud-google").disabled=true;
+   await signInWithPopup(auth,googleProvider);
+ }catch(err){
+   const code=err.code||"";
+   const friendly=code==="auth/popup-closed-by-user"?"A janela de login foi fechada. Tente novamente."
+    :code==="auth/popup-blocked"?"O navegador bloqueou a janela. Permita pop-ups para este site e tente novamente."
+    :code==="auth/unauthorized-domain"?"Este domínio ainda não está autorizado no Firebase Authentication."
+    :code==="auth/account-exists-with-different-credential"?"Este e-mail já está cadastrado com outro método de login. Entre pelo método original."
+    :err.message;
+   message(friendly);
+ }finally{$("cloud-google").disabled=false;}
+};
 $("cloud-visitor").onclick=enterGuest;
 $("guest-login").onclick=leaveGuest;
 $("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-name").required=isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
