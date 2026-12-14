@@ -90,8 +90,6 @@ async function createGroup(){
 async function joinFromInvite(token){
  const inv=await getDoc(doc(db,"invites",token));
  if(!inv.exists()||!inv.data().active||inv.data().expiresAt<Date.now())throw new Error("Este convite expirou ou foi revogado.");
- const g=await getDoc(doc(db,"groups",inv.data().groupId));
- if(!g.exists()||g.data().memberCount>=g.data().maxMembers)throw new Error("O grupo está cheio ou não existe.");
  const req=doc(db,"groups",inv.data().groupId,"requests",user.uid);
  await setDoc(req,{uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",groupId:inv.data().groupId,inviteToken:token,status:"pending",createdAt:serverTimestamp()});
  localStorage.setItem("os-guris-pending-group",inv.data().groupId);
