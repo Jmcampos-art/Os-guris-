@@ -106,7 +106,7 @@ async function joinFromInvite(token){
  });
  message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
 }
-$("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
+$("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-name").required=isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
 $("cloud-auth-form").onsubmit=async e=>{
  e.preventDefault();
  try{
@@ -148,3 +148,5 @@ onAuthStateChanged(auth,async u=>{
    else {showGate();$("cloud-no-group").hidden=false;$("cloud-in-group").hidden=true;}
  }catch(err){showGate();message(err.message)}
 });
+
+$("profile-button").addEventListener("click",()=>{if(user){$("cloud-workspace").hidden=false;$("cloud-auth-form").hidden=true;showGate();}});
