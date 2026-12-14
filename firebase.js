@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCn8IAhf69WSLUd1JNbJd0T4fBmA5m6CC0",
@@ -102,7 +102,6 @@ async function approveRequest(gid,uid,req){
  });
 }
 async function findMembership(uid){
- const {getDocs}=await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js");
  const q=query(collection(db,"userGroups",uid,"groups"));
  const s=await getDocs(q);return s.empty?null:s.docs[0].id;
 }
