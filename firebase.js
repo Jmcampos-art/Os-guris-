@@ -12,7 +12,7 @@ const firebaseConfig = {
 };
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let user=null, groupId=null, groupUnsub=null, requestUnsub=null, isSignup=true, writingCloud=false;
+let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
 function message(s){$("cloud-message").textContent=s}
 function showGate(){gate.hidden=false}
@@ -36,9 +36,10 @@ async function loadGroup(id){
    $("cloud-member-count").textContent=g.memberCount+" de "+g.maxMembers+" participantes";
    $("cloud-no-group").hidden=true;$("cloud-in-group").hidden=false;
    if(!$("cloud-invite-link").value) await createInvite();
-   const stateRef=doc(db,"groups",id,"shared","appState");
-   const stateSnap=await getDoc(stateRef);
-   if(stateSnap.exists()&&!writingCloud)window.dispatchEvent(new CustomEvent("os-guris-cloud-state",{detail:stateSnap.data().state}));
+   if(stateUnsub)stateUnsub();
+   stateUnsub=onSnapshot(doc(db,"groups",id,"shared","appState"),snap=>{
+     if(snap.exists()&&!writingCloud)window.dispatchEvent(new CustomEvent("os-guris-cloud-state",{detail:snap.data().state}));
+   });
    if(requestUnsub)requestUnsub();
    requestUnsub=onSnapshot(query(collection(db,"groups",id,"requests"),where("status","==","pending")),qs=>{
      const box=$("cloud-requests");
@@ -77,6 +78,8 @@ async function createGroup(){
  await setDoc(ref,{name,type,ownerId:user.uid,memberCount:1,maxMembers:max,createdAt:serverTimestamp()});
  await setDoc(doc(db,"groups",ref.id,"members",user.uid),{uid:user.uid,name:user.displayName||"Participante",email:user.email,joinedAt:serverTimestamp()});
  await setDoc(doc(db,"userGroups",user.uid,"groups",ref.id),{groupId:ref.id,role:"owner",joinedAt:serverTimestamp()});
+ const saved=JSON.parse(localStorage.getItem("os-guris-demo-v1")||"{}");
+ await setDoc(doc(db,"groups",ref.id,"shared","appState"),{state:saved,updatedAt:serverTimestamp()});
  groupId=ref.id;await createInvite();await loadGroup(ref.id);
 }
 async function joinFromInvite(token){
@@ -85,7 +88,17 @@ async function joinFromInvite(token){
  const g=await getDoc(doc(db,"groups",inv.data().groupId));
  if(!g.exists()||g.data().memberCount>=g.data().maxMembers)throw new Error("O grupo está cheio ou não existe.");
  const req=doc(db,"groups",inv.data().groupId,"requests",user.uid);
- await setDoc(req,{uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",createdAt:serverTimestamp()});
+ await setDoc(req,{uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",groupId:inv.data().groupId,inviteToken:token,status:"pending",createdAt:serverTimestamp()});
+ localStorage.setItem("os-guris-pending-group",inv.data().groupId);
+ if(myRequestUnsub)myRequestUnsub();
+ myRequestUnsub=onSnapshot(req,async snap=>{
+   if(snap.exists()&&snap.data().status==="approved"){
+     await setDoc(doc(db,"userGroups",user.uid,"groups",inv.data().groupId),{groupId:inv.data().groupId,role:"member",joinedAt:serverTimestamp()});
+     localStorage.removeItem("os-guris-pending-group");
+     await loadGroup(inv.data().groupId);hideGate();
+   }
+   if(snap.exists()&&snap.data().status==="rejected")message("Sua solicitação não foi aprovada.");
+ });
  message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
 }
 $("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
@@ -109,12 +122,22 @@ window.addEventListener("os-guris-state-change",async e=>{
 });
 onAuthStateChanged(auth,async u=>{
  user=u;
- if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();
+ if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(myRequestUnsub)myRequestUnsub();
  if(!u){showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
  $("cloud-auth-form").hidden=true;$("cloud-workspace").hidden=false;$("cloud-user-email").textContent=u.email||u.displayName||"Conta conectada";
  try{
    const params=new URLSearchParams(location.search),token=params.get("convite");
    if(token){await joinFromInvite(token);history.replaceState({}, "", location.pathname);}
+   const pendingGroup=localStorage.getItem("os-guris-pending-group");
+   if(pendingGroup){
+     const pending=await getDoc(doc(db,"groups",pendingGroup,"requests",u.uid));
+     if(pending.exists()&&pending.data().status==="approved"){
+       await setDoc(doc(db,"userGroups",u.uid,"groups",pendingGroup),{groupId:pendingGroup,role:"member",joinedAt:serverTimestamp()});
+       localStorage.removeItem("os-guris-pending-group");
+       await loadGroup(pendingGroup);hideGate();return;
+     }
+     if(pending.exists()&&pending.data().status==="pending"){message("Solicitação enviada. Aguarde a aprovação do criador.");showGate();return;}
+   }
    const membership=await findMembership(u.uid);
    if(membership){await loadGroup(membership);hideGate();}
    else {showGate();$("cloud-no-group").hidden=false;$("cloud-in-group").hidden=true;}
