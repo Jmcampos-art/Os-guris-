@@ -15,7 +15,11 @@ const $=id=>document.getElementById(id);
 let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
 const guestBanner=$("guest-banner");
-function enterGuest(){sessionStorage.setItem("os-guris-guest","1");guestBanner.hidden=false;$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;hideGate();}
+function enterGuest(){
+ const invite=new URLSearchParams(location.search).get("convite");
+ if(invite){sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;$("cloud-title").textContent="Entre para participar";message("Este link é um convite para uma competição. Para solicitar entrada no grupo, crie uma conta ou faça login. O modo visitante não participa de grupos compartilhados.");showGate();return;}
+ sessionStorage.setItem("os-guris-guest","1");guestBanner.hidden=false;$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;hideGate();
+}
 function leaveGuest(){sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;}
 function message(s){$("cloud-message").textContent=s}
 function showGate(){gate.hidden=false}
@@ -131,7 +135,12 @@ window.addEventListener("os-guris-state-change",async e=>{
 onAuthStateChanged(auth,async u=>{
  user=u;
  if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(membersUnsub)membersUnsub();if(myRequestUnsub)myRequestUnsub();
- if(!u){if(sessionStorage.getItem("os-guris-guest")==="1"){guestBanner.hidden=false;hideGate();return;}guestBanner.hidden=true;showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
+ if(!u){
+   const invite=new URLSearchParams(location.search).get("convite");
+   if(invite){sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;$("cloud-title").textContent="Entre para participar";message("Você recebeu um convite para um grupo. Faça login ou crie sua conta para solicitar entrada.");showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return;}
+   if(sessionStorage.getItem("os-guris-guest")==="1"){guestBanner.hidden=false;hideGate();return;}
+   guestBanner.hidden=true;showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return
+ }
  sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;
  $("cloud-auth-form").hidden=true;$("cloud-workspace").hidden=false;$("cloud-user-email").textContent=u.email||u.displayName||"Conta conectada";
  try{
