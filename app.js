@@ -6,7 +6,7 @@ const initialState = {groupName:"Minha turma",userName:"Visitante",groupType:"fr
 let state = loadState();
 let toastTimer;
 function loadState(){try{return {...initialState,...JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")}}catch{return structuredClone(initialState)}}
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render()}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render();window.dispatchEvent(new CustomEvent("os-guris-state-change",{detail:state}))}
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function todayKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function weekStart(){const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
@@ -52,3 +52,4 @@ document.getElementById("reset-demo").addEventListener("click",()=>{if(!confirm(
 document.getElementById("menu-toggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 document.getElementById("profile-button").addEventListener("click",()=>navigate("settings"));
 render();
+window.addEventListener("os-guris-cloud-state",e=>{if(e.detail){state={...state,...e.detail};localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render()}});
