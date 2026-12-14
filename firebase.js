@@ -145,6 +145,7 @@ $("cloud-create-group").onclick=()=>createGroup().catch(e=>message(e.message));
 $("cloud-copy-invite").onclick=async()=>{await navigator.clipboard.writeText($("cloud-invite-link").value);message("Link copiado. Envie para seu amigo.")};
 $("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior continua válido até expirar; revogue-o no Firebase se necessário.")).catch(e=>message(e.message));
 $("cloud-logout").onclick=()=>signOut(auth);
+$("cloud-close").onclick=()=>hideGate();
 window.addEventListener("os-guris-open-account",()=>{if(user){$("cloud-workspace").hidden=false;$("cloud-auth-form").hidden=true;showGate();}});
 window.addEventListener("os-guris-profile-change",async e=>{
  if(!user||!groupId)return;
