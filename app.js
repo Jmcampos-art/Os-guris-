@@ -5,13 +5,14 @@ const defaultTasks = [
 const initialState = {groupName:"Minha turma",userName:"Visitante",groupType:"friends",mode:"weekly",theme:"dark",accent:"#d7ff64",members:[{id:"me",name:"Visitante"}],tasks:defaultTasks,logs:[],reward:{name:"",details:"",period:"weekly"}};
 let state = loadState();
 let currentMemberId = "me";
+let cloudGroupMode = false;
 let toastTimer;
 function loadState(){try{return {...initialState,...JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")}}catch{return structuredClone(initialState)}}
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render();window.dispatchEvent(new CustomEvent("os-guris-state-change",{detail:state}))}
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function todayKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function weekStart(){const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
-function inPeriod(log){if(state.mode==="daily")return log.date===todayKey();if(state.mode==="weekly")return log.date>=weekStart();return log.date===todayKey()||log.date>=weekStart()}
+function inPeriod(log){const today=todayKey(),start=weekStart();if(state.mode==="daily")return log.date===today;if(state.mode==="weekly")return log.date>=start&&log.date<=today;return log.date>=start&&log.date<=today}
 function pointsFor(memberId){return state.logs.filter(l=>l.memberId===memberId&&inPeriod(l)).reduce((sum,l)=>sum+l.points,0)}
 function logsFor(memberId){return state.logs.filter(l=>l.memberId===memberId&&inPeriod(l))}
 function sortedMembers(){return [...state.members].sort((a,b)=>pointsFor(b.id)-pointsFor(a.id))}
@@ -40,7 +41,7 @@ document.getElementById("custom-task-form").addEventListener("submit",e=>{e.prev
 document.getElementById("reward-form").addEventListener("submit",e=>{e.preventDefault();state.reward={name:document.getElementById("reward-name").value.trim(),period:document.getElementById("reward-period").value,details:document.getElementById("reward-details").value.trim()};document.getElementById("reward-dialog").close();save();showToast("Recompensa salva.")});
 document.getElementById("reward-options").addEventListener("click",e=>{const b=e.target.closest("[data-reward]");if(!b)return;document.getElementById("reward-name").value=b.dataset.reward;document.getElementById("reward-period").value=state.mode;document.getElementById("reward-details").value="Combinem os detalhes antes de começar.";openDialog("reward-dialog")});
 function memberLimit(){return state.groupType==="solo"?1:state.groupType==="couple"?2:8}
-function renderMemberManagement(){const box=document.getElementById("member-management-list");if(!box)return;box.innerHTML=state.members.map(m=>'<div class="managed-member"><span class="member-avatar">'+esc(m.name[0]||"?").toUpperCase()+'</span><b>'+esc(m.name)+'</b>'+(m.id===currentMemberId?'<small>Você</small>':'<button type="button" data-remove-member="'+esc(m.id)+'" aria-label="Remover '+esc(m.name)+'">Remover</button>')+'</div>').join("")}
+function renderMemberManagement(){const box=document.getElementById("member-management-list");if(!box)return;if(cloudGroupMode){box.innerHTML='<small class="muted">Os participantes deste grupo são gerenciados pelos convites e aprovações.</small>';document.getElementById("add-member").disabled=true;document.getElementById("new-member-name").disabled=true;return;}document.getElementById("add-member").disabled=false;document.getElementById("new-member-name").disabled=false;box.innerHTML=state.members.map(m=>'<div class="managed-member"><span class="member-avatar">'+esc(m.name[0]||"?").toUpperCase()+'</span><b>'+esc(m.name)+'</b>'+(m.id===currentMemberId?'<small>Você</small>':'<button type="button" data-remove-member="'+esc(m.id)+'" aria-label="Remover '+esc(m.name)+'">Remover</button>')+'</div>').join("")}
 document.getElementById("add-member").addEventListener("click",()=>{const input=document.getElementById("new-member-name");const name=input.value.trim();if(!name)return showToast("Digite o nome do participante.");if(state.members.length>=memberLimit())return showToast("Este formato permite até "+memberLimit()+" participante(s).");if(state.members.some(m=>m.name.toLowerCase()===name.toLowerCase()))return showToast("Esse nome já está no grupo.");state.members.push({id:"member-"+Date.now(),name});input.value="";save();showToast("Participante adicionado.")});
 document.getElementById("member-management-list").addEventListener("click",e=>{const b=e.target.closest("[data-remove-member]");if(!b)return;state.members=state.members.filter(m=>m.id!==b.dataset.removeMember);state.logs=state.logs.filter(l=>l.memberId!==b.dataset.removeMember);save();showToast("Participante removido.")});
 document.getElementById("group-type").addEventListener("change",e=>{const limit=e.target.value==="solo"?1:e.target.value==="couple"?2:8;if(state.members.length>limit)showToast("Remova participantes para caber no formato escolhido.")});
@@ -51,13 +52,14 @@ document.querySelectorAll("[data-color]").forEach(b=>b.addEventListener("click",
 document.getElementById("custom-color").addEventListener("input",e=>{state.accent=e.target.value;document.documentElement.style.setProperty("--accent",state.accent);localStorage.setItem(STORAGE_KEY,JSON.stringify(state))});
 document.getElementById("reset-demo").addEventListener("click",()=>{if(!confirm("Apagar os dados desta demonstração e restaurar o início?"))return;state=structuredClone(initialState);save();showToast("Demonstração restaurada.")});
 document.getElementById("menu-toggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
-document.getElementById("profile-button").addEventListener("click",()=>navigate("settings"));
+document.getElementById("profile-button").addEventListener("click",()=>{if(cloudGroupMode)window.dispatchEvent(new CustomEvent("os-guris-open-account"));else navigate("settings")});
 render();
 window.addEventListener("os-guris-cloud-state",e=>{if(e.detail){state={...state,...e.detail};localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render()}});
 
 window.addEventListener("os-guris-cloud-members",e=>{
-  if(e.detail?.members){state.members=e.detail.members;currentMemberId=e.detail.currentMemberId;populateLogDialog();render();}
+  if(e.detail?.members){cloudGroupMode=true;state.members=e.detail.members;currentMemberId=e.detail.currentMemberId;populateLogDialog();render();}
 });
+window.addEventListener("os-guris-cloud-mode",e=>{cloudGroupMode=!!e.detail;renderMemberManagement();});
 window.addEventListener("os-guris-cloud-state",e=>{
   if(e.detail){state={...state,...e.detail};localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render();}
 });
