@@ -40,7 +40,12 @@ service cloud.firestore {
       match /requests/{uid} {
         allow create: if signedIn() && request.auth.uid == uid
           && request.resource.data.uid == uid
-          && request.resource.data.status == 'pending';
+          && request.resource.data.status == 'pending'
+          && request.resource.data.groupId == groupId
+          && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken))
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.groupId == groupId
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.active == true
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.expiresAt > request.time.toMillis();
         allow read: if signedIn() && (request.auth.uid == uid || isOwner(groupId));
         allow update, delete: if isOwner(groupId);
       }
