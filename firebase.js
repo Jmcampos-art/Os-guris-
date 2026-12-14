@@ -12,7 +12,7 @@ const firebaseConfig = {
 };
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
+let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
 function message(s){$("cloud-message").textContent=s}
 function showGate(){gate.hidden=false}
@@ -36,6 +36,11 @@ async function loadGroup(id){
    $("cloud-member-count").textContent=g.memberCount+" de "+g.maxMembers+" participantes";
    $("cloud-no-group").hidden=true;$("cloud-in-group").hidden=false;
    if(!$("cloud-invite-link").value) await createInvite();
+   if(membersUnsub)membersUnsub();
+   membersUnsub=onSnapshot(collection(db,"groups",id,"members"),qs=>{
+     const members=qs.docs.map(d=>({id:d.id,name:d.data().name||"Participante"}));
+     window.dispatchEvent(new CustomEvent("os-guris-cloud-members",{detail:{members,currentMemberId:user.uid}}));
+   });
    if(stateUnsub)stateUnsub();
    stateUnsub=onSnapshot(doc(db,"groups",id,"shared","appState"),snap=>{
      if(snap.exists()&&!writingCloud)window.dispatchEvent(new CustomEvent("os-guris-cloud-state",{detail:snap.data().state}));
@@ -122,7 +127,7 @@ window.addEventListener("os-guris-state-change",async e=>{
 });
 onAuthStateChanged(auth,async u=>{
  user=u;
- if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(myRequestUnsub)myRequestUnsub();
+ if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(membersUnsub)membersUnsub();if(myRequestUnsub)myRequestUnsub();
  if(!u){showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
  $("cloud-auth-form").hidden=true;$("cloud-workspace").hidden=false;$("cloud-user-email").textContent=u.email||u.displayName||"Conta conectada";
  try{
