@@ -111,6 +111,11 @@
         <label>Senha<input id="cloud-password" type="password" autocomplete="current-password" minlength="6" required placeholder="Mínimo de 6 caracteres"></label>
         <div class="cloud-actions"><button class="button button-primary" id="cloud-submit" type="submit">Criar conta</button><button class="button button-secondary" id="cloud-toggle" type="button">Já tenho conta</button></div>
       </form>
+      <div class="cloud-visitor-option">
+        <div class="cloud-divider"><span>ou</span></div>
+        <button class="button button-secondary full-button" id="cloud-visitor" type="button">Entrar como visitante</button>
+        <p>Você pode conhecer o jogo sem criar uma conta. Seus dados ficarão salvos apenas neste dispositivo.</p>
+      </div>
       <div id="cloud-workspace" hidden>
         <div class="cloud-userline"><span id="cloud-user-email"></span><button id="cloud-logout" class="text-button" type="button">Sair</button></div>
         <div id="cloud-no-group">
@@ -131,7 +136,14 @@
       <p class="cloud-foot">A conta identifica cada pessoa. O nome é apenas como ela aparece no ranking.</p>
     </div>
   </section>
+  <div id="guest-banner" hidden>
+    <span>Modo visitante · dados salvos neste dispositivo</span>
+    <button id="guest-login" type="button">Criar conta / Entrar</button>
+  </div>
   <style>
+    .cloud-visitor-option{margin-top:14px}.cloud-divider{display:flex;align-items:center;gap:10px;color:#7e898b;font-size:11px;margin:12px 0}.cloud-divider:before,.cloud-divider:after{content:"";height:1px;background:#343a3d;flex:1}.cloud-visitor-option p{font-size:11px!important;text-align:center;margin:9px 0 0}
+    #guest-banner{position:fixed;z-index:50;bottom:14px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;background:#191c1f;border:1px solid #42494b;border-radius:12px;color:#dce2dc;font-size:11px;box-shadow:0 8px 30px #0006}
+    #guest-banner[hidden]{display:none}#guest-banner button{border:0;border-radius:7px;padding:8px 10px;background:#d7ff64;color:#171a12;font-weight:800;white-space:nowrap}
     #cloud-gate{position:fixed;inset:0;z-index:100;background:#0d1012f2;display:grid;place-items:center;padding:18px;overflow:auto}
     #cloud-gate[hidden]{display:none} .cloud-card{width:min(480px,100%);background:#191c1f;color:#f2f3ee;border:1px solid #343a3d;border-radius:18px;padding:26px;box-shadow:0 24px 80px #0008}
     .cloud-brand{font:700 19px "Space Grotesk",sans-serif;margin-bottom:24px}.cloud-brand:first-letter{color:#d7ff64}
