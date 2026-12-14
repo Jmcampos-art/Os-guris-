@@ -117,7 +117,7 @@
         <p>Você pode conhecer o jogo sem criar uma conta. Seus dados ficarão salvos apenas neste dispositivo.</p>
       </div>
       <div id="cloud-workspace" hidden>
-        <div class="cloud-userline"><span id="cloud-user-email"></span><button id="cloud-logout" class="text-button" type="button">Sair</button></div>
+        <div class="cloud-userline"><span id="cloud-user-email"></span><div><button id="cloud-close" class="text-button" type="button">Fechar</button> <button id="cloud-logout" class="text-button" type="button">Sair</button></div></div>
         <div id="cloud-no-group">
           <h3>Comece uma competição</h3>
           <label>Nome do grupo<input id="cloud-group-name" maxlength="32" value="Minha turma"></label>
@@ -153,7 +153,7 @@
     .cloud-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.cloud-actions>*{flex:1}.cloud-userline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#aab2b3}
     .cloud-hint,.cloud-foot{font-size:11px!important}.cloud-foot{border-top:1px solid #343a3d;padding-top:14px;margin-top:22px}
     .cloud-requests{display:grid;gap:8px}.cloud-request{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#101315;border:1px solid #343a3d;border-radius:9px;font-size:12px}
-    .cloud-request button{border:0;border-radius:6px;padding:7px 9px;background:#d7ff64;color:#171a12;font-weight:800}
+    .cloud-request button{border:0;border-radius:6px;padding:7px 9px;background:#d7ff64;color:#171a12;font-weight:800}.cloud-request .reject{background:#383d40;color:#f2f3ee}.cloud-request>div{display:flex;gap:6px}
     @media(max-width:480px){.cloud-card{padding:20px}.cloud-actions{flex-direction:column}}
   </style>
 
