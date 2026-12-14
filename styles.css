@@ -80,3 +80,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
  .settings-card>.eyebrow,.settings-card>h2,.settings-card>.button{grid-column:1/-1}
  .settings-card .member-manager{grid-column:1/-1}
 }
+
+
+/* Google sign-in */
+.google-login{width:100%;display:flex;align-items:center;justify-content:center;gap:11px;margin-top:12px;background:#f7f8f8!important;color:#202124!important;border:1px solid #dadce0!important;font-weight:700}
+.google-login:hover{background:#e9eeee!important;filter:none}
+.google-login svg{width:19px;height:19px;flex:0 0 19px}
+.google-login:disabled{opacity:.65;cursor:wait}
