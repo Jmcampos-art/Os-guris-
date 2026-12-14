@@ -1,0 +1,122 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCn8IAhf69WSLUd1JNbJd0T4fBmA5m6CC0",
+  authDomain: "os-guris-77ae0.firebaseapp.com",
+  projectId: "os-guris-77ae0",
+  storageBucket: "os-guris-77ae0.firebasestorage.app",
+  messagingSenderId: "265324739353",
+  appId: "1:265324739353:web:a65a402c2ecb2d1684e388"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const $=id=>document.getElementById(id);
+let user=null, groupId=null, groupUnsub=null, requestUnsub=null, isSignup=true, writingCloud=false;
+const gate=$("cloud-gate");
+function message(s){$("cloud-message").textContent=s}
+function showGate(){gate.hidden=false}
+function hideGate(){gate.hidden=true}
+function limit(type){return type==="solo"?1:type==="couple"?2:8}
+function inviteUrl(token){return location.origin+location.pathname+"?convite="+encodeURIComponent(token)}
+async function createInvite(){
+ if(!user||!groupId) return;
+ const token=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
+ const expiresAt=Date.now()+7*24*60*60*1000;
+ await setDoc(doc(db,"invites",token),{groupId,ownerId:user.uid,active:true,expiresAt,createdAt:serverTimestamp()});
+ $("cloud-invite-link").value=inviteUrl(token);
+}
+async function loadGroup(id){
+ groupId=id;
+ if(groupUnsub)groupUnsub();
+ groupUnsub=onSnapshot(doc(db,"groups",id),async snap=>{
+   if(!snap.exists()){groupId=null;return}
+   const g=snap.data();
+   $("cloud-current-group").textContent=g.name;
+   $("cloud-member-count").textContent=g.memberCount+" de "+g.maxMembers+" participantes";
+   $("cloud-no-group").hidden=true;$("cloud-in-group").hidden=false;
+   if(!$("cloud-invite-link").value) await createInvite();
+   const stateRef=doc(db,"groups",id,"shared","appState");
+   const stateSnap=await getDoc(stateRef);
+   if(stateSnap.exists()&&!writingCloud)window.dispatchEvent(new CustomEvent("os-guris-cloud-state",{detail:stateSnap.data().state}));
+   if(requestUnsub)requestUnsub();
+   requestUnsub=onSnapshot(query(collection(db,"groups",id,"requests"),where("status","==","pending")),qs=>{
+     const box=$("cloud-requests");
+     box.innerHTML="";
+     if(qs.empty){box.textContent="Nenhuma solicitação pendente.";return}
+     qs.forEach(item=>{
+       const d=item.data(), row=document.createElement("div");row.className="cloud-request";
+       const name=document.createElement("span");name.textContent=d.name||d.email||"Novo participante";
+       const btn=document.createElement("button");btn.textContent="Aprovar";
+       btn.onclick=()=>approveRequest(id,item.id,d).catch(e=>message(e.message));
+       row.append(name,btn);box.append(row);
+     });
+   });
+ });
+}
+async function approveRequest(gid,uid,req){
+ await runTransaction(db,async tx=>{
+   const gr=doc(db,"groups",gid), rq=doc(db,"groups",gid,"requests",uid), mb=doc(db,"groups",gid,"members",uid);
+   const [gs,rs,ms]=await Promise.all([tx.get(gr),tx.get(rq),tx.get(mb)]);
+   if(!gs.exists()||!rs.exists()||ms.exists())throw new Error("Solicitação inválida.");
+   const g=gs.data();if(g.ownerId!==user.uid)throw new Error("Somente o criador pode aprovar.");
+   if(g.memberCount>=g.maxMembers)throw new Error("O grupo atingiu o limite de participantes.");
+   tx.set(mb,{uid,name:req.name||"Participante",email:req.email||"",joinedAt:serverTimestamp()});
+   tx.update(rq,{status:"approved",reviewedAt:serverTimestamp()});
+   tx.update(gr,{memberCount:g.memberCount+1});
+ });
+}
+async function findMembership(uid){
+ const {getDocs}=await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js");
+ const q=query(collection(db,"userGroups",uid,"groups"));
+ const s=await getDocs(q);return s.empty?null:s.docs[0].id;
+}
+async function createGroup(){
+ const name=$("cloud-group-name").value.trim()||"Minha turma", type=$("cloud-group-type").value, max=limit(type);
+ const ref=doc(collection(db,"groups"));
+ await setDoc(ref,{name,type,ownerId:user.uid,memberCount:1,maxMembers:max,createdAt:serverTimestamp()});
+ await setDoc(doc(db,"groups",ref.id,"members",user.uid),{uid:user.uid,name:user.displayName||"Participante",email:user.email,joinedAt:serverTimestamp()});
+ await setDoc(doc(db,"userGroups",user.uid,"groups",ref.id),{groupId:ref.id,role:"owner",joinedAt:serverTimestamp()});
+ groupId=ref.id;await createInvite();await loadGroup(ref.id);
+}
+async function joinFromInvite(token){
+ const inv=await getDoc(doc(db,"invites",token));
+ if(!inv.exists()||!inv.data().active||inv.data().expiresAt<Date.now())throw new Error("Este convite expirou ou foi revogado.");
+ const g=await getDoc(doc(db,"groups",inv.data().groupId));
+ if(!g.exists()||g.data().memberCount>=g.data().maxMembers)throw new Error("O grupo está cheio ou não existe.");
+ const req=doc(db,"groups",inv.data().groupId,"requests",user.uid);
+ await setDoc(req,{uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",createdAt:serverTimestamp()});
+ message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
+}
+$("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
+$("cloud-auth-form").onsubmit=async e=>{
+ e.preventDefault();
+ try{
+   const email=$("cloud-email").value.trim(),password=$("cloud-password").value,name=$("cloud-name").value.trim();
+   if(isSignup){const cred=await createUserWithEmailAndPassword(auth,email,password);if(name)await updateProfile(cred.user,{displayName:name});}
+   else await signInWithEmailAndPassword(auth,email,password);
+ }catch(err){message(err.code==="auth/email-already-in-use"?"Este e-mail já tem cadastro. Entre na sua conta.":err.code==="auth/invalid-credential"?"E-mail ou senha incorretos.":err.message)}
+};
+$("cloud-create-group").onclick=()=>createGroup().catch(e=>message(e.message));
+$("cloud-copy-invite").onclick=async()=>{await navigator.clipboard.writeText($("cloud-invite-link").value);message("Link copiado. Envie para seu amigo.")};
+$("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior continua válido até expirar; revogue-o no Firebase se necessário.")).catch(e=>message(e.message));
+$("cloud-logout").onclick=()=>signOut(auth);
+window.addEventListener("os-guris-state-change",async e=>{
+ if(!user||!groupId||writingCloud)return;
+ try{writingCloud=true;await setDoc(doc(db,"groups",groupId,"shared","appState"),{state:e.detail,updatedAt:serverTimestamp()});}
+ catch(err){message("Não foi possível sincronizar os dados: "+err.message)}
+ finally{writingCloud=false}
+});
+onAuthStateChanged(auth,async u=>{
+ user=u;
+ if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();
+ if(!u){showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
+ $("cloud-auth-form").hidden=true;$("cloud-workspace").hidden=false;$("cloud-user-email").textContent=u.email||u.displayName||"Conta conectada";
+ try{
+   const params=new URLSearchParams(location.search),token=params.get("convite");
+   if(token){await joinFromInvite(token);history.replaceState({}, "", location.pathname);}
+   const membership=await findMembership(u.uid);
+   if(membership){await loadGroup(membership);hideGate();}
+   else {showGate();$("cloud-no-group").hidden=false;$("cloud-in-group").hidden=true;}
+ }catch(err){showGate();message(err.message)}
+});
