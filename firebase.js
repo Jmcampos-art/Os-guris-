@@ -14,6 +14,9 @@ const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app)
 const $=id=>document.getElementById(id);
 let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
+const guestBanner=$("guest-banner");
+function enterGuest(){sessionStorage.setItem("os-guris-guest","1");guestBanner.hidden=false;$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;hideGate();}
+function leaveGuest(){sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;}
 function message(s){$("cloud-message").textContent=s}
 function showGate(){gate.hidden=false}
 function hideGate(){gate.hidden=true}
@@ -104,6 +107,8 @@ async function joinFromInvite(token){
  });
  message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
 }
+$("cloud-visitor").onclick=enterGuest;
+$("guest-login").onclick=leaveGuest;
 $("cloud-toggle").onclick=()=>{isSignup=!isSignup;$("cloud-name").hidden=!isSignup;$("cloud-name").required=isSignup;$("cloud-password").autocomplete=isSignup?"new-password":"current-password";$("cloud-title").textContent=isSignup?"Crie sua conta":"Bem-vindo de volta";$("cloud-submit").textContent=isSignup?"Criar conta":"Entrar";$("cloud-toggle").textContent=isSignup?"Já tenho conta":"Criar uma conta"};
 $("cloud-auth-form").onsubmit=async e=>{
  e.preventDefault();
@@ -126,7 +131,8 @@ window.addEventListener("os-guris-state-change",async e=>{
 onAuthStateChanged(auth,async u=>{
  user=u;
  if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(membersUnsub)membersUnsub();if(myRequestUnsub)myRequestUnsub();
- if(!u){showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
+ if(!u){if(sessionStorage.getItem("os-guris-guest")==="1"){guestBanner.hidden=false;hideGate();return;}guestBanner.hidden=true;showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return}
+ sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;
  $("cloud-auth-form").hidden=true;$("cloud-workspace").hidden=false;$("cloud-user-email").textContent=u.email||u.displayName||"Conta conectada";
  try{
    const params=new URLSearchParams(location.search),token=params.get("convite");
