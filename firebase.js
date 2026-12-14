@@ -12,7 +12,7 @@ const firebaseConfig = {
 };
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let user=null, groupId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
+let user=null, groupId=null, groupOwnerId=null, groupUnsub=null, requestUnsub=null, stateUnsub=null, membersUnsub=null, myRequestUnsub=null, isSignup=true, writingCloud=false;
 const gate=$("cloud-gate");
 const guestBanner=$("guest-banner");
 function enterGuest(){
@@ -34,7 +34,7 @@ async function createInvite(){
  $("cloud-invite-link").value=inviteUrl(token);
 }
 async function loadGroup(id){
- groupId=id;
+ groupId=id;window.dispatchEvent(new CustomEvent("os-guris-cloud-mode",{detail:true}));
  if(groupUnsub)groupUnsub();
  groupUnsub=onSnapshot(doc(db,"groups",id),async snap=>{
    if(!snap.exists()){groupId=null;return}
@@ -42,7 +42,7 @@ async function loadGroup(id){
    $("cloud-current-group").textContent=g.name;
    $("cloud-member-count").textContent=g.memberCount+" de "+g.maxMembers+" participantes";
    $("cloud-no-group").hidden=true;$("cloud-in-group").hidden=false;
-   const isOwner=g.ownerId===user.uid;
+   groupOwnerId=g.ownerId;const isOwner=g.ownerId===user.uid;
    $("cloud-invite-link").parentElement.hidden=!isOwner;
    $("cloud-copy-invite").hidden=!isOwner;
    $("cloud-new-invite").hidden=!isOwner;
@@ -146,6 +146,12 @@ $("cloud-copy-invite").onclick=async()=>{await navigator.clipboard.writeText($("
 $("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior continua válido até expirar; revogue-o no Firebase se necessário.")).catch(e=>message(e.message));
 $("cloud-logout").onclick=()=>signOut(auth);
 window.addEventListener("os-guris-open-account",()=>{if(user){$("cloud-workspace").hidden=false;$("cloud-auth-form").hidden=true;showGate();}});
+window.addEventListener("os-guris-profile-change",async e=>{
+ if(!user||!groupId)return;
+ const name=String(e.detail?.name||"").trim();if(!name)return;
+ try{await updateDoc(doc(db,"groups",groupId,"members",user.uid),{name});await updateProfile(user,{displayName:name});}
+ catch(err){message("Não foi possível atualizar seu nome: "+err.message);}
+});
 window.addEventListener("os-guris-state-change",async e=>{
  if(!user||!groupId||writingCloud)return;
  try{writingCloud=true;await setDoc(doc(db,"groups",groupId,"shared","appState"),{state:e.detail,updatedAt:serverTimestamp()});}
@@ -156,6 +162,7 @@ onAuthStateChanged(auth,async u=>{
  user=u;
  if(groupUnsub)groupUnsub();if(requestUnsub)requestUnsub();if(stateUnsub)stateUnsub();if(membersUnsub)membersUnsub();if(myRequestUnsub)myRequestUnsub();
  if(!u){
+   groupId=null;groupOwnerId=null;window.dispatchEvent(new CustomEvent("os-guris-cloud-mode",{detail:false}));
    const invite=new URLSearchParams(location.search).get("convite");
    if(invite){sessionStorage.removeItem("os-guris-guest");guestBanner.hidden=true;$("cloud-title").textContent="Entre para participar";message("Você recebeu um convite para um grupo. Faça login ou crie sua conta para solicitar entrada.");showGate();$("cloud-auth-form").hidden=false;$("cloud-workspace").hidden=true;return;}
    if(sessionStorage.getItem("os-guris-guest")==="1"){guestBanner.hidden=false;hideGate();return;}
