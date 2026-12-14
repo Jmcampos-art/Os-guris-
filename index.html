@@ -98,7 +98,55 @@
   <dialog id="activity-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">NOVO REGISTRO</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="log-form"><h2>O que você fez?</h2><label>Atividade<select id="log-task" required></select></label><label>Quem realizou?<select id="log-member" required></select></label><p class="modal-hint" id="log-points-hint">Selecione uma atividade para ver os pontos.</p><button class="button button-primary full-button" type="submit">Registrar pontos</button></form></dialog>
   <dialog id="custom-task-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">PERSONALIZAR</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="custom-task-form"><h2>Criar atividade</h2><label>Nome<input id="custom-task-name" maxlength="48" required placeholder="Ex.: Organizar a mesa"></label><label>Categoria<select id="custom-task-category"><option>Casa</option><option>Estudos</option><option>Movimento</option><option>Rotina</option><option>Personalizada</option></select></label><label>Pontuação<input id="custom-task-points" type="number" min="1" max="100" value="10" required></label><button class="button button-primary full-button" type="submit">Adicionar ao catálogo</button></form></dialog>
   <dialog id="reward-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">RECOMPENSA</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="reward-form"><h2>Qual será a recompensa?</h2><label>Descrição<input id="reward-name" maxlength="70" required placeholder="Ex.: Vencedor escolhe o filme"></label><label>Vale para<select id="reward-period"><option value="daily">Disputa diária</option><option value="weekly">Disputa semanal</option><option value="mixed">Disputa mista</option></select></label><label>Detalhes (opcional)<textarea id="reward-details" rows="3" placeholder="Combinem algo que todos aceitem…"></textarea></label><button class="button button-primary full-button" type="submit">Salvar recompensa</button></form></dialog>
+
+  <section id="cloud-gate" aria-label="Conta e grupo OS GURIS">
+    <div class="cloud-card">
+      <div class="cloud-brand">OG <b>OS GURIS</b></div>
+      <p class="eyebrow">SUA COMPETIÇÃO, EM QUALQUER LUGAR</p>
+      <h2 id="cloud-title">Entre para jogar</h2>
+      <p id="cloud-message">Crie sua conta ou entre para acessar seu grupo e convidar amigos por link.</p>
+      <form id="cloud-auth-form">
+        <label>Seu nome<input id="cloud-name" maxlength="24" placeholder="Como quer aparecer" required></label>
+        <label>E-mail<input id="cloud-email" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
+        <label>Senha<input id="cloud-password" type="password" autocomplete="current-password" minlength="6" required placeholder="Mínimo de 6 caracteres"></label>
+        <div class="cloud-actions"><button class="button button-primary" id="cloud-submit" type="submit">Criar conta</button><button class="button button-secondary" id="cloud-toggle" type="button">Já tenho conta</button></div>
+      </form>
+      <div id="cloud-workspace" hidden>
+        <div class="cloud-userline"><span id="cloud-user-email"></span><button id="cloud-logout" class="text-button" type="button">Sair</button></div>
+        <div id="cloud-no-group">
+          <h3>Comece uma competição</h3>
+          <label>Nome do grupo<input id="cloud-group-name" maxlength="32" value="Minha turma"></label>
+          <label>Formato<select id="cloud-group-type"><option value="friends">Amigos (até 8)</option><option value="couple">Casal (até 2)</option><option value="solo">Individual (1)</option></select></label>
+          <button class="button button-primary" id="cloud-create-group" type="button">Criar grupo</button>
+          <p id="cloud-invite-hint" class="cloud-hint"></p>
+        </div>
+        <div id="cloud-in-group" hidden>
+          <h3 id="cloud-current-group"></h3>
+          <p id="cloud-member-count" class="cloud-hint"></p>
+          <label>Link de convite<input id="cloud-invite-link" readonly></label>
+          <div class="cloud-actions"><button class="button button-primary" id="cloud-copy-invite" type="button">Copiar convite</button><button class="button button-secondary" id="cloud-new-invite" type="button">Gerar novo link</button></div>
+          <h3>Solicitações para entrar</h3><div id="cloud-requests" class="cloud-requests"></div>
+        </div>
+      </div>
+      <p class="cloud-foot">A conta identifica cada pessoa. O nome é apenas como ela aparece no ranking.</p>
+    </div>
+  </section>
+  <style>
+    #cloud-gate{position:fixed;inset:0;z-index:100;background:#0d1012f2;display:grid;place-items:center;padding:18px;overflow:auto}
+    #cloud-gate[hidden]{display:none} .cloud-card{width:min(480px,100%);background:#191c1f;color:#f2f3ee;border:1px solid #343a3d;border-radius:18px;padding:26px;box-shadow:0 24px 80px #0008}
+    .cloud-brand{font:700 19px "Space Grotesk",sans-serif;margin-bottom:24px}.cloud-brand:first-letter{color:#d7ff64}
+    .cloud-card h2{font:700 30px "Space Grotesk",sans-serif;margin:8px 0}.cloud-card h3{font:700 16px "Space Grotesk",sans-serif;margin:20px 0 10px}
+    .cloud-card p{color:#aab2b3;font-size:13px}.cloud-card label{display:grid;gap:6px;color:#aab2b3;font-size:12px;font-weight:700;margin:13px 0}
+    .cloud-card input,.cloud-card select{width:100%;padding:12px;border-radius:8px;background:#101315;border:1px solid #343a3d;color:#f2f3ee}
+    .cloud-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.cloud-actions>*{flex:1}.cloud-userline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#aab2b3}
+    .cloud-hint,.cloud-foot{font-size:11px!important}.cloud-foot{border-top:1px solid #343a3d;padding-top:14px;margin-top:22px}
+    .cloud-requests{display:grid;gap:8px}.cloud-request{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#101315;border:1px solid #343a3d;border-radius:9px;font-size:12px}
+    .cloud-request button{border:0;border-radius:6px;padding:7px 9px;background:#d7ff64;color:#171a12;font-weight:800}
+    @media(max-width:480px){.cloud-card{padding:20px}.cloud-actions{flex-direction:column}}
+  </style>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script type="module" src="firebase.js"></script>
 </body>
 </html>
