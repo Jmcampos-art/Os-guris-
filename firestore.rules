@@ -47,7 +47,12 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.active == true
           && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.expiresAt > request.time.toMillis();
         allow read: if signedIn() && (request.auth.uid == uid || isOwner(groupId));
-        allow update, delete: if isOwner(groupId);
+        allow update: if isOwner(groupId) || (signedIn() && request.auth.uid == uid
+          && resource.data.status == 'rejected'
+          && request.resource.data.status == 'pending'
+          && request.resource.data.uid == uid
+          && request.resource.data.groupId == groupId);
+        allow delete: if isOwner(groupId);
       }
       match /shared/{docId} {
         allow read, write: if isMember(groupId);
