@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191c">
+  <meta name="description" content="OS GURIS — transforme tarefas do dia a dia em uma competição saudável.">
+  <title>OS GURIS — Competição da rotina</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="OS GURIS início"><span class="brand-mark">OG</span><span>OS <b>GURIS</b></span></a>
+      <div class="workspace-label">ESPAÇO DE COMPETIÇÃO</div>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-item active" data-view="dashboard"><span>▦</span> Visão geral</button>
+        <button class="nav-item" data-view="activities"><span>✓</span> Atividades</button>
+        <button class="nav-item" data-view="ranking"><span>♜</span> Ranking</button>
+        <button class="nav-item" data-view="rewards"><span>◇</span> Recompensas</button>
+        <button class="nav-item" data-view="history"><span>◷</span> Histórico</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="group-mini"><div class="avatar-stack"><i>G</i><i>M</i><i>J</i></div><div><b id="side-group-name">Meu grupo</b><small id="side-group-count">1 participante</small></div></div>
+        <button class="nav-item" data-view="settings"><span>⚙</span> Configurações</button>
+        <div class="local-note"><span class="status-dot"></span> Modo de demonstração<br><small>Seus dados ficam neste aparelho.</small></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menu-toggle" aria-label="Abrir menu">☰</button>
+        <div class="breadcrumb">OS GURIS <span>/</span> <b id="current-section">Visão geral</b></div>
+        <div class="top-actions">
+          <button class="icon-button" id="theme-toggle" aria-label="Alternar tema">☼</button>
+          <button class="profile-chip" id="profile-button"><span class="profile-avatar" id="profile-avatar">V</span><span id="profile-name">Visitante</span><span>⌄</span></button>
+        </div>
+      </header>
+
+      <section class="page-view active" id="view-dashboard">
+        <div class="welcome-row">
+          <div><p class="eyebrow" id="today-label">SUA ROTINA, SEU JOGO</p><h1>Vamos fazer<br><span>acontecer.</span></h1><p class="muted">Pequenas tarefas. Pontos acumulados. Uma disputa de respeito.</p></div>
+          <button class="button button-primary" id="quick-add">＋ Registrar atividade</button>
+        </div>
+        <div class="competition-bar panel">
+          <div><span class="eyebrow">COMPETIÇÃO ATUAL</span><h2 id="competition-title">Minha primeira disputa</h2><p class="muted" id="competition-subtitle">Escolha um modo e comece a pontuar.</p></div>
+          <div class="mode-control" role="group" aria-label="Modo de competição"><button data-mode="daily">Diário</button><button data-mode="weekly" class="selected">Semanal</button><button data-mode="mixed">Misto</button></div>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card panel"><span class="stat-icon">✦</span><span class="stat-label">Minha pontuação</span><strong id="my-points">0 <small>pts</small></strong><small class="stat-foot">Na competição atual</small></article>
+          <article class="stat-card panel"><span class="stat-icon">♜</span><span class="stat-label">Minha posição</span><strong id="my-position">—</strong><small class="stat-foot">No ranking</small></article>
+          <article class="stat-card panel"><span class="stat-icon">✓</span><span class="stat-label">Atividades feitas</span><strong id="my-activities">0</strong><small class="stat-foot">Registros concluídos</small></article>
+          <article class="stat-card panel"><span class="stat-icon">♧</span><span class="stat-label">Participantes</span><strong id="member-total">1</strong><small class="stat-foot">Neste grupo</small></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel section-card"><div class="section-heading"><div><span class="eyebrow">DISPUTA</span><h2>Ranking</h2></div><button class="text-button" data-go="ranking">Ver completo ↗</button></div><div id="dashboard-ranking" class="ranking-list"></div></section>
+          <section class="panel section-card"><div class="section-heading"><div><span class="eyebrow">HOJE</span><h2>Minha atividade</h2></div><button class="text-button" data-go="activities">Ver tudo ↗</button></div><div id="recent-activities" class="activity-list"></div></section>
+        </div>
+        <section class="panel reward-banner"><div><span class="eyebrow">RECOMPENSA COMBINADA</span><h2 id="dashboard-reward">Escolham uma recompensa</h2><p id="dashboard-reward-note" class="muted">A diversão é competir. A recompensa é só um combinado entre vocês.</p></div><span class="reward-symbol">◇</span></section>
+      </section>
+
+      <section class="page-view" id="view-activities">
+        <div class="page-heading"><div><p class="eyebrow">SEU PROGRESSO</p><h1>Atividades</h1><p class="muted">Registre o que você concluiu e some pontos.</p></div><button class="button button-primary" id="add-activity">＋ Nova atividade</button></div>
+        <div class="filter-row"><input id="activity-search" type="search" placeholder="Buscar atividade…"><select id="category-filter"><option value="all">Todas as categorias</option><option>Casa</option><option>Estudos</option><option>Movimento</option><option>Rotina</option><option>Personalizada</option></select></div>
+        <div class="activity-catalog" id="activity-catalog"></div>
+      </section>
+
+      <section class="page-view" id="view-ranking">
+        <div class="page-heading"><div><p class="eyebrow">QUEM ESTÁ NA FRENTE?</p><h1>Ranking</h1><p class="muted">A classificação acompanha o modo escolhido pelo grupo.</p></div><span class="pill" id="ranking-mode-label">Competição semanal</span></div>
+        <div class="panel section-card"><div class="section-heading"><div><span class="eyebrow">CLASSIFICAÇÃO</span><h2>Participantes</h2></div><span class="muted" id="ranking-period"></span></div><div id="full-ranking" class="ranking-list"></div></div>
+      </section>
+
+      <section class="page-view" id="view-rewards">
+        <div class="page-heading"><div><p class="eyebrow">O COMBINADO DA VEZ</p><h1>Recompensas</h1><p class="muted">Escolham algo divertido, simples e que todo mundo aceite.</p></div><button class="button button-primary" id="edit-reward">＋ Definir recompensa</button></div>
+        <div class="reward-grid" id="reward-options"></div>
+        <div class="panel section-card"><span class="eyebrow">RECOMPENSA ATUAL</span><h2 id="current-reward-title">Ainda não definida</h2><p class="muted" id="current-reward-description">O grupo pode combinar uma recompensa para o dia ou para a semana.</p></div>
+      </section>
+
+      <section class="page-view" id="view-history">
+        <div class="page-heading"><div><p class="eyebrow">SUAS CONQUISTAS</p><h1>Histórico</h1><p class="muted">Veja os registros feitos nesta demonstração.</p></div></div>
+        <div class="panel section-card"><div id="history-list" class="activity-list"></div></div>
+      </section>
+
+      <section class="page-view" id="view-settings">
+        <div class="page-heading"><div><p class="eyebrow">DO SEU JEITO</p><h1>Configurações</h1><p class="muted">Personalize o grupo e a aparência do OS GURIS.</p></div></div>
+        <div class="settings-grid">
+          <form class="panel settings-card" id="group-form"><span class="eyebrow">GRUPO</span><h2>Dados da competição</h2><label>Nome do grupo<input id="group-name-input" maxlength="32" required></label><label>Seu nome<input id="user-name-input" maxlength="24" required></label><label>Formato<select id="group-type"><option value="friends">Amigos (até 8 pessoas)</option><option value="couple">Casal</option><option value="solo">Individual</option></select></label><label>Modo de competição<select id="settings-mode"><option value="daily">Diário</option><option value="weekly">Semanal</option><option value="mixed">Misto</option></select></label><button class="button button-primary" type="submit">Salvar alterações</button></form>
+          <div class="panel settings-card"><span class="eyebrow">APARÊNCIA</span><h2>Personalize seu espaço</h2><label>Tema<select id="theme-select"><option value="dark">Escuro</option><option value="light">Claro</option></select></label><label>Cor de destaque<div class="color-options"><button type="button" data-color="#d7ff64" style="--swatch:#d7ff64" aria-label="Verde-lima"></button><button type="button" data-color="#ff9b62" style="--swatch:#ff9b62" aria-label="Laranja"></button><button type="button" data-color="#66b7a5" style="--swatch:#66b7a5" aria-label="Verde"></button><button type="button" data-color="#73a7e8" style="--swatch:#73a7e8" aria-label="Azul"></button><button type="button" data-color="#e4c36a" style="--swatch:#e4c36a" aria-label="Amarelo"></button><input type="color" id="custom-color" value="#d7ff64" aria-label="Escolher outra cor"></div></label><p class="muted small">A cor escolhida altera os detalhes da interface neste aparelho.</p><button class="button button-secondary" id="reset-demo" type="button">Restaurar demonstração</button></div>
+        </div>
+      </section>
+      <footer class="footer-note">OS GURIS <span>•</span> Competição saudável, no seu ritmo.</footer>
+    </main>
+  </div>
+
+  <dialog id="activity-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">NOVO REGISTRO</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="log-form"><h2>O que você fez?</h2><label>Atividade<select id="log-task" required></select></label><label>Quem realizou?<select id="log-member" required></select></label><p class="modal-hint" id="log-points-hint">Selecione uma atividade para ver os pontos.</p><button class="button button-primary full-button" type="submit">Registrar pontos</button></form></dialog>
+  <dialog id="custom-task-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">PERSONALIZAR</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="custom-task-form"><h2>Criar atividade</h2><label>Nome<input id="custom-task-name" maxlength="48" required placeholder="Ex.: Organizar a mesa"></label><label>Categoria<select id="custom-task-category"><option>Casa</option><option>Estudos</option><option>Movimento</option><option>Rotina</option><option>Personalizada</option></select></label><label>Pontuação<input id="custom-task-points" type="number" min="1" max="100" value="10" required></label><button class="button button-primary full-button" type="submit">Adicionar ao catálogo</button></form></dialog>
+  <dialog id="reward-dialog" class="modal"><form method="dialog" class="modal-close-row"><span class="eyebrow">RECOMPENSA</span><button class="icon-button" aria-label="Fechar">×</button></form><form id="reward-form"><h2>Qual será a recompensa?</h2><label>Descrição<input id="reward-name" maxlength="70" required placeholder="Ex.: Vencedor escolhe o filme"></label><label>Vale para<select id="reward-period"><option value="daily">Disputa diária</option><option value="weekly">Disputa semanal</option><option value="mixed">Disputa mista</option></select></label><label>Detalhes (opcional)<textarea id="reward-details" rows="3" placeholder="Combinem algo que todos aceitem…"></textarea></label><button class="button button-primary full-button" type="submit">Salvar recompensa</button></form></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
