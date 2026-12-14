@@ -104,6 +104,20 @@ async function createGroup(){
  await setDoc(doc(db,"groups",ref.id,"shared","appState"),{state:saved,updatedAt:serverTimestamp()});
  groupId=ref.id;await createInvite();await loadGroup(ref.id);
 }
+function watchPendingRequest(gid){
+ if(myRequestUnsub)myRequestUnsub();
+ myRequestUnsub=onSnapshot(doc(db,"groups",gid,"requests",user.uid),async snap=>{
+   if(!snap.exists())return;
+   if(snap.data().status==="approved"){
+     await setDoc(doc(db,"userGroups",user.uid,"groups",gid),{groupId:gid,role:"member",joinedAt:serverTimestamp()},{merge:true});
+     localStorage.removeItem("os-guris-pending-group");
+     await loadGroup(gid);hideGate();
+   }else if(snap.data().status==="rejected"){
+     localStorage.removeItem("os-guris-pending-group");
+     message("Sua solicitação não foi aprovada. Você pode tentar novamente com um convite válido.");
+   }
+ });
+}
 async function joinFromInvite(token){
  const inv=await getDoc(doc(db,"invites",token));
  if(!inv.exists()||!inv.data().active||inv.data().expiresAt<Date.now())throw new Error("Este convite expirou ou foi revogado.");
@@ -119,15 +133,7 @@ async function joinFromInvite(token){
  const requestData={uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",groupId:inv.data().groupId,inviteToken:token,createdAt:serverTimestamp()};
  if(existing.exists())await updateDoc(req,requestData);else await setDoc(req,requestData);
  localStorage.setItem("os-guris-pending-group",inv.data().groupId);
- if(myRequestUnsub)myRequestUnsub();
- myRequestUnsub=onSnapshot(req,async snap=>{
-   if(snap.exists()&&snap.data().status==="approved"){
-     await setDoc(doc(db,"userGroups",user.uid,"groups",inv.data().groupId),{groupId:inv.data().groupId,role:"member",joinedAt:serverTimestamp()});
-     localStorage.removeItem("os-guris-pending-group");
-     await loadGroup(inv.data().groupId);hideGate();
-   }
-   if(snap.exists()&&snap.data().status==="rejected")message("Sua solicitação não foi aprovada.");
- });
+ watchPendingRequest(inv.data().groupId);
  message("Solicitação enviada. O criador do grupo precisa aprovar sua entrada.");
 }
 $("cloud-visitor").onclick=enterGuest;
@@ -182,7 +188,7 @@ onAuthStateChanged(auth,async u=>{
        localStorage.removeItem("os-guris-pending-group");
        await loadGroup(pendingGroup);hideGate();return;
      }
-     if(pending.exists()&&pending.data().status==="pending"){message("Solicitação enviada. Aguarde a aprovação do criador.");showGate();return;}
+     if(pending.exists()&&pending.data().status==="pending"){watchPendingRequest(pendingGroup);message("Solicitação enviada. Aguarde a aprovação do criador.");showGate();return;}
    }
    const membership=await findMembership(u.uid);
    if(membership){await loadGroup(membership);hideGate();}
