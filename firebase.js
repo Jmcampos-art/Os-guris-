@@ -28,9 +28,13 @@ function limit(type){return type==="solo"?1:type==="couple"?2:8}
 function inviteUrl(token){return location.origin+location.pathname+"?convite="+encodeURIComponent(token)}
 async function createInvite(){
  if(!user||!groupId) return;
+ const groupRef=doc(db,"groups",groupId),groupSnap=await getDoc(groupRef);
+ const previousToken=groupSnap.exists()?groupSnap.data().activeInviteToken:null;
+ if(previousToken)await updateDoc(doc(db,"invites",previousToken),{active:false,revokedAt:serverTimestamp()});
  const token=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
  const expiresAt=Date.now()+7*24*60*60*1000;
  await setDoc(doc(db,"invites",token),{groupId,ownerId:user.uid,active:true,expiresAt,createdAt:serverTimestamp()});
+ await updateDoc(groupRef,{activeInviteToken:token});
  $("cloud-invite-link").value=inviteUrl(token);
 }
 async function loadGroup(id){
@@ -48,7 +52,15 @@ async function loadGroup(id){
    $("cloud-new-invite").hidden=!isOwner;
    const requestTitle=$("cloud-requests").previousElementSibling;
    requestTitle.hidden=!isOwner;$("cloud-requests").hidden=!isOwner;
-   if(isOwner&&!$("cloud-invite-link").value) await createInvite();
+   if(isOwner&&!$("cloud-invite-link").value){
+     const token=g.activeInviteToken;
+     if(token){
+       const inviteSnap=await getDoc(doc(db,"invites",token));
+       const invite=inviteSnap.exists()?inviteSnap.data():null;
+       if(invite&&invite.active&&invite.expiresAt>Date.now())$("cloud-invite-link").value=inviteUrl(token);
+       else await createInvite();
+     }else await createInvite();
+   }
    if(membersUnsub)membersUnsub();
    membersUnsub=onSnapshot(collection(db,"groups",id,"members"),qs=>{
      const members=qs.docs.map(d=>({id:d.id,name:d.data().name||"Participante"}));
@@ -149,7 +161,7 @@ $("cloud-auth-form").onsubmit=async e=>{
 };
 $("cloud-create-group").onclick=()=>createGroup().catch(e=>message(e.message));
 $("cloud-copy-invite").onclick=async()=>{await navigator.clipboard.writeText($("cloud-invite-link").value);message("Link copiado. Envie para seu amigo.")};
-$("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior continua válido até expirar; revogue-o no Firebase se necessário.")).catch(e=>message(e.message));
+$("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior foi revogado.")).catch(e=>message(e.message));
 $("cloud-logout").onclick=()=>signOut(auth);
 $("cloud-close").onclick=()=>hideGate();
 window.addEventListener("os-guris-open-account",()=>{if(user){$("cloud-workspace").hidden=false;$("cloud-auth-form").hidden=true;showGate();}});
