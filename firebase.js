@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCn8IAhf69WSLUd1JNbJd0T4fBmA5m6CC0",
@@ -42,7 +42,13 @@ async function loadGroup(id){
    $("cloud-current-group").textContent=g.name;
    $("cloud-member-count").textContent=g.memberCount+" de "+g.maxMembers+" participantes";
    $("cloud-no-group").hidden=true;$("cloud-in-group").hidden=false;
-   if(!$("cloud-invite-link").value) await createInvite();
+   const isOwner=g.ownerId===user.uid;
+   $("cloud-invite-link").parentElement.hidden=!isOwner;
+   $("cloud-copy-invite").hidden=!isOwner;
+   $("cloud-new-invite").hidden=!isOwner;
+   const requestTitle=$("cloud-requests").previousElementSibling;
+   requestTitle.hidden=!isOwner;$("cloud-requests").hidden=!isOwner;
+   if(isOwner&&!$("cloud-invite-link").value) await createInvite();
    if(membersUnsub)membersUnsub();
    membersUnsub=onSnapshot(collection(db,"groups",id,"members"),qs=>{
      const members=qs.docs.map(d=>({id:d.id,name:d.data().name||"Participante"}));
@@ -52,7 +58,8 @@ async function loadGroup(id){
    stateUnsub=onSnapshot(doc(db,"groups",id,"shared","appState"),snap=>{
      if(snap.exists()&&!writingCloud)window.dispatchEvent(new CustomEvent("os-guris-cloud-state",{detail:snap.data().state}));
    });
-   if(requestUnsub)requestUnsub();
+   if(requestUnsub){requestUnsub();requestUnsub=null;}
+   if(!isOwner)return;
    requestUnsub=onSnapshot(query(collection(db,"groups",id,"requests"),where("status","==","pending")),qs=>{
      const box=$("cloud-requests");
      box.innerHTML="";
@@ -60,9 +67,12 @@ async function loadGroup(id){
      qs.forEach(item=>{
        const d=item.data(), row=document.createElement("div");row.className="cloud-request";
        const name=document.createElement("span");name.textContent=d.name||d.email||"Novo participante";
+       const actions=document.createElement("div");
        const btn=document.createElement("button");btn.textContent="Aprovar";
-       btn.onclick=()=>approveRequest(id,item.id,d).catch(e=>message(e.message));
-       row.append(name,btn);box.append(row);
+       btn.onclick=()=>approveRequest(id,item.id,d).then(()=>message("Participante aprovado.")).catch(e=>message(e.message));
+       const reject=document.createElement("button");reject.textContent="Recusar";reject.className="reject";
+       reject.onclick=()=>updateDoc(doc(db,"groups",id,"requests",item.id),{status:"rejected",reviewedAt:serverTimestamp()}).then(()=>message("Solicitação recusada.")).catch(e=>message(e.message));
+       actions.append(btn,reject);row.append(name,actions);box.append(row);
      });
    });
  });
@@ -98,7 +108,16 @@ async function joinFromInvite(token){
  const inv=await getDoc(doc(db,"invites",token));
  if(!inv.exists()||!inv.data().active||inv.data().expiresAt<Date.now())throw new Error("Este convite expirou ou foi revogado.");
  const req=doc(db,"groups",inv.data().groupId,"requests",user.uid);
- await setDoc(req,{uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",groupId:inv.data().groupId,inviteToken:token,status:"pending",createdAt:serverTimestamp()});
+ const existing=await getDoc(req);
+ if(existing.exists()&&existing.data().status==="approved"){
+   await setDoc(doc(db,"userGroups",user.uid,"groups",inv.data().groupId),{groupId:inv.data().groupId,role:"member",joinedAt:serverTimestamp()},{merge:true});
+   await loadGroup(inv.data().groupId);hideGate();return;
+ }
+ if(existing.exists()&&existing.data().status==="pending"){
+   message("Sua solicitação já foi enviada. Aguarde a aprovação do criador.");return;
+ }
+ const requestData={uid:user.uid,name:user.displayName||$("cloud-name").value.trim()||"Participante",email:user.email,status:"pending",groupId:inv.data().groupId,inviteToken:token,createdAt:serverTimestamp()};
+ if(existing.exists())await updateDoc(req,requestData);else await setDoc(req,requestData);
  localStorage.setItem("os-guris-pending-group",inv.data().groupId);
  if(myRequestUnsub)myRequestUnsub();
  myRequestUnsub=onSnapshot(req,async snap=>{
@@ -126,6 +145,7 @@ $("cloud-create-group").onclick=()=>createGroup().catch(e=>message(e.message));
 $("cloud-copy-invite").onclick=async()=>{await navigator.clipboard.writeText($("cloud-invite-link").value);message("Link copiado. Envie para seu amigo.")};
 $("cloud-new-invite").onclick=()=>createInvite().then(()=>message("Novo convite criado. O link anterior continua válido até expirar; revogue-o no Firebase se necessário.")).catch(e=>message(e.message));
 $("cloud-logout").onclick=()=>signOut(auth);
+window.addEventListener("os-guris-open-account",()=>{if(user){$("cloud-workspace").hidden=false;$("cloud-auth-form").hidden=true;showGate();}});
 window.addEventListener("os-guris-state-change",async e=>{
  if(!user||!groupId||writingCloud)return;
  try{writingCloud=true;await setDoc(doc(db,"groups",groupId,"shared","appState"),{state:e.detail,updatedAt:serverTimestamp()});}
