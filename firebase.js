@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, Timestamp, doc, getDoc, getDocs, setDoc, collection, query, where, onSnapshot, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCn8IAhf69WSLUd1JNbJd0T4fBmA5m6CC0",
@@ -33,7 +33,7 @@ async function createInvite(){
  const previousToken=groupSnap.exists()?groupSnap.data().activeInviteToken:null;
  if(previousToken)await updateDoc(doc(db,"invites",previousToken),{active:false,revokedAt:serverTimestamp()});
  const token=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
- const expiresAt=Date.now()+7*24*60*60*1000;
+ const expiresAt=Timestamp.fromMillis(Date.now()+7*24*60*60*1000);
  await setDoc(doc(db,"invites",token),{groupId,ownerId:user.uid,active:true,expiresAt,createdAt:serverTimestamp()});
  await updateDoc(groupRef,{activeInviteToken:token});
  $("cloud-invite-link").value=inviteUrl(token);
@@ -58,7 +58,7 @@ async function loadGroup(id){
      if(token){
        const inviteSnap=await getDoc(doc(db,"invites",token));
        const invite=inviteSnap.exists()?inviteSnap.data():null;
-       if(invite&&invite.active&&invite.expiresAt>Date.now())$("cloud-invite-link").value=inviteUrl(token);
+       if(invite&&invite.active&&invite.expiresAt?.toMillis?.()>Date.now())$("cloud-invite-link").value=inviteUrl(token);
        else await createInvite();
      }else await createInvite();
    }
@@ -132,7 +132,7 @@ function watchPendingRequest(gid){
 }
 async function joinFromInvite(token){
  const inv=await getDoc(doc(db,"invites",token));
- if(!inv.exists()||!inv.data().active||inv.data().expiresAt<Date.now())throw new Error("Este convite expirou ou foi revogado.");
+ if(!inv.exists()||!inv.data().active||inv.data().expiresAt?.toMillis?.()<Date.now())throw new Error("Este convite expirou ou foi revogado.");
  const req=doc(db,"groups",inv.data().groupId,"requests",user.uid);
  const existing=await getDoc(req);
  if(existing.exists()&&existing.data().status==="approved"){
