@@ -1,73 +1,170 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function groupExists(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId));
+    }
+
     function isMember(groupId) {
-      return signedIn() && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+      return signedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
     }
+
     function isOwner(groupId) {
-      return signedIn() && get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid;
+      return signedIn()
+        && groupExists(groupId)
+        && get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid;
     }
+
+    function validInvite(token, groupId) {
+      return exists(/databases/$(database)/documents/invites/$(token))
+        && get(/databases/$(database)/documents/invites/$(token)).data.groupId == groupId
+        && get(/databases/$(database)/documents/invites/$(token)).data.active == true
+        && get(/databases/$(database)/documents/invites/$(token)).data.expiresAt is timestamp
+        && get(/databases/$(database)/documents/invites/$(token)).data.expiresAt > request.time;
+    }
+
     match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read, create, update, delete: if isSelf(uid);
     }
+
     match /userGroups/{uid}/groups/{groupId} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.groupId == groupId
+        && request.resource.data.role in ['owner', 'member'];
+      allow update: if isSelf(uid)
+        && request.resource.data.groupId == resource.data.groupId
+        && request.resource.data.role == resource.data.role;
+      allow delete: if isSelf(uid);
     }
+
     match /groups/{groupId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'name', 'type', 'ownerId', 'memberCount', 'maxMembers', 'createdAt'
+        ])
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberCount == 1
-        && request.resource.data.maxMembers in [1,2,8];
+        && request.resource.data.maxMembers in [1, 2, 8]
+        && request.resource.data.type in ['solo', 'couple', 'friends'];
+
       allow read: if isMember(groupId);
+
+      // Owner can only rename the group, rotate its invite, or increment
+      // memberCount by exactly one during an approval transaction.
       allow update: if isOwner(groupId)
         && request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.memberCount >= resource.data.memberCount
-        && request.resource.data.memberCount <= request.resource.data.maxMembers
-        && request.resource.data.maxMembers in [1,2,8];
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.maxMembers == resource.data.maxMembers
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'activeInviteToken', 'memberCount'])
+        && (
+          request.resource.data.memberCount == resource.data.memberCount
+          || request.resource.data.memberCount == resource.data.memberCount + 1
+        )
+        && request.resource.data.memberCount <= resource.data.maxMembers;
+
       allow delete: if isOwner(groupId);
+
       match /members/{uid} {
         allow read: if isMember(groupId);
-        allow create: if signedIn() && (
-          (request.auth.uid == uid && get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == uid)
-          || (isOwner(groupId)
-            && get(/databases/$(database)/documents/groups/$(groupId)).data.memberCount
-              < get(/databases/$(database)/documents/groups/$(groupId)).data.maxMembers
-            && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(uid))
-            && get(/databases/$(database)/documents/groups/$(groupId)/requests/$(uid)).data.status == 'pending')
-        );
-        allow update, delete: if isOwner(groupId) || (signedIn() && request.auth.uid == uid);
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && isOwner(groupId)
+          && uid == request.auth.uid
+          && request.resource.data.uid == uid
+          && get(/databases/$(database)/documents/groups/$(groupId)).data.memberCount == 1
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'joinedAt']);
+
+        allow create: if signedIn()
+          && isOwner(groupId)
+          && request.resource.data.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'joinedAt'])
+          && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(uid))
+          && get(/databases/$(database)/documents/groups/$(groupId)/requests/$(uid)).data.status == 'pending'
+          && get(/databases/$(database)/documents/groups/$(groupId)).data.memberCount
+            < get(/databases/$(database)/documents/groups/$(groupId)).data.maxMembers;
+
+        // Members cannot edit their own role, identity, or membership record.
+        allow update: if isOwner(groupId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email']);
+
+        allow delete: if isOwner(groupId);
       }
+
       match /requests/{uid} {
-        allow create: if signedIn() && request.auth.uid == uid
+        allow create: if isSelf(uid)
+          && request.resource.data.keys().hasOnly([
+            'uid', 'name', 'email', 'status', 'groupId', 'inviteToken', 'createdAt'
+          ])
           && request.resource.data.uid == uid
           && request.resource.data.status == 'pending'
           && request.resource.data.groupId == groupId
-          && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken))
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.groupId == groupId
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.active == true
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.expiresAt > request.time.toMillis();
-        allow read: if signedIn() && (request.auth.uid == uid || isOwner(groupId));
-        allow update: if isOwner(groupId) || (signedIn() && request.auth.uid == uid
+          && validInvite(request.resource.data.inviteToken, groupId);
+
+        allow read: if isSelf(uid) || isOwner(groupId);
+
+        allow update: if (
+          isOwner(groupId)
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+        ) || (
+          isSelf(uid)
           && resource.data.status == 'rejected'
           && request.resource.data.status == 'pending'
           && request.resource.data.uid == uid
           && request.resource.data.groupId == groupId
-          && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken))
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.groupId == groupId
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.active == true
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteToken)).data.expiresAt > request.time.toMillis());
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'email', 'status', 'inviteToken', 'createdAt'
+          ])
+          && validInvite(request.resource.data.inviteToken, groupId)
+        );
+
         allow delete: if isOwner(groupId);
       }
+
       match /shared/{docId} {
+        // Shared state is readable only by authenticated group members.
+        // Writes remain member-accessible for the current client-side scoring model.
         allow read, write: if isMember(groupId);
       }
     }
+
     match /invites/{token} {
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow get: if resource.data.active == true && resource.data.expiresAt > request.time.toMillis();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'ownerId', 'active', 'expiresAt', 'createdAt'
+        ])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.active == true
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && isOwner(request.resource.data.groupId);
+
+      allow get: if resource.data.active == true
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
       allow list: if false;
-      allow update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'revokedAt'])
+        && request.resource.data.active == false;
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
   }
 }
